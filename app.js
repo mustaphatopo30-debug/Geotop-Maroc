@@ -38,21 +38,51 @@ $('gotoXY').onclick=()=>{if($('coordX').value.trim()===''||$('coordY').value.tri
 $('gps').onclick=()=>{if(!navigator.geolocation)return alert('GPS غير مدعوم');navigator.geolocation.getCurrentPosition(p=>{const {latitude,longitude,accuracy}=p.coords;map.setView([latitude,longitude],17);L.marker([latitude,longitude]).addTo(drawn).bindPopup('GPS').openPopup();$('coords').textContent='Lat '+latitude.toFixed(7)+' / Lon '+longitude.toFixed(7)+' / accuracy '+accuracy.toFixed(1)+'m'},e=>alert(e.message),{enableHighAccuracy:true})};
 function addGeoJSON(data){L.geoJSON(data,{pointToLayer:(f,ll)=>L.marker(ll),onEachFeature:(f,l)=>drawn.addLayer(l)});stats();map.fitBounds(drawn.getBounds(),{maxZoom:17})}
 function parseDxf(text){
- const lines=text.replace(/\r/g,'').split('\n'),pairs=[];for(let i=0;i+1<lines.length;i+=2)pairs.push([lines[i].trim(),lines[i+1].trim()]);
- let ents=false,cur=null,all=[];
- for(const [code,val] of pairs){if(code==='2'&&val==='ENTITIES'){ents=true;continue}if(code==='0'&&val==='ENDSEC'){if(cur)all.push(cur);break}if(!ents)continue;if(code==='0'){if(cur)all.push(cur);cur={type:val,pts:[]};continue}if(!cur)continue;
- if((code==='10'||code==='11'||code==='12'||code==='13')&&Number.isFinite(+val))cur.pts.push({x:+val,y:null});else if((code==='20'||code==='21'||code==='22'||code==='23')&&Number.isFinite(+val)){for(let j=cur.pts.length-1;j>=0;j--)if(cur.pts[j].y===null){cur.pts[j].y=+val;break}}
- if(code==='70')cur.closed=(+val&1)===1;
+ const lines=text.replace(/\r/g,'').split('\n');
+ if(lines.length<4)throw Error('ملف DXF فارغ أو غير صالح');
+ const pairs=[];for(let i=0;i+1<lines.length;i+=2)pairs.push([lines[i].trim(),lines[i+1].trim()]);
+ let inEntities=false,records=[],entity=null;
+ for(const [code,value] of pairs){
+  if(code==='2'&&value==='ENTITIES'){inEntities=true;continue}
+  if(!inEntities)continue;
+  if(code==='0'&&value==='ENDSEC'){if(entity)records.push(entity);break}
+  if(code==='0'){if(entity)records.push(entity);entity={type:value,groups:[]};continue}
+  if(entity)entity.groups.push([code,value]);
  }
- if(cur)all.push(cur);
- all.forEach(e=>{const pts=e.pts.filter(p=>p.y!==null).map(p=>{const [lon,lat]=toWgs(p.x,p.y);return [lat,lon]});if(e.type==='POINT'&&pts[0])drawn.addLayer(L.marker(pts[0]));else if((e.type==='LINE'||e.type==='LWPOLYLINE'||e.type==='POLYLINE')&&pts.length>1){if(e.type!=='LINE'&&(e.closed||pts.length>2))drawn.addLayer(L.polygon(pts));else drawn.addLayer(L.polyline(pts))}});
- stats();if(drawn.getLayers().length)map.fitBounds(drawn.getBounds(),{maxZoom:17});
+ let points=0,linesCount=0,polygons=0,skipped=0;
+ const xy=(groups,xCode,yCode)=>{const x=groups.find(g=>g[0]===xCode),y=groups.find(g=>g[0]===yCode);if(!x||!y)return null;const X=Number(x[1]),Y=Number(y[1]);return Number.isFinite(X)&&Number.isFinite(Y)?[X,Y]:null};
+ for(const rec of records){
+  if(rec.type==='POINT'){
+   const p=xy(rec.groups,'10','20');if(!p){skipped++;continue}
+   const [lon,lat]=toWgs(p[0],p[1]);drawn.addLayer(L.marker([lat,lon]));points++;
+  }else if(rec.type==='LINE'){
+   const a=xy(rec.groups,'10','20'),b=xy(rec.groups,'11','21');if(!a||!b){skipped++;continue}
+   const A=toWgs(a[0],a[1]),B=toWgs(b[0],b[1]);drawn.addLayer(L.polyline([[A[1],A[0]],[B[1],B[0]]]));linesCount++;
+  }else if(rec.type==='LWPOLYLINE'){
+   const verts=[];let pending=null;
+   for(const [code,value] of rec.groups){
+    if(code==='10'){if(pending)verts.push(pending);pending={x:Number(value),y:null}}
+    else if(code==='20'&&pending){pending.y=Number(value);verts.push(pending);pending=null}
+   }
+   if(pending)verts.push(pending);
+   const valid=verts.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+   if(valid.length<2){skipped++;continue}
+   const ll=valid.map(p=>{const q=toWgs(p.x,p.y);return [q[1],q[0]]});
+   const flag=rec.groups.find(g=>g[0]==='70'),closed=flag?((Number(flag[1])&1)===1):false;
+   if(closed&&ll.length>=3){drawn.addLayer(L.polygon(ll));polygons++}
+   else{drawn.addLayer(L.polyline(ll));linesCount++}
+  }else if(!['SECTION','ENDSEC','EOF'].includes(rec.type))skipped++;
+ }
+ stats();
+ if(points+linesCount+polygons)map.fitBounds(drawn.getBounds(),{maxZoom:17});
+ if(points+linesCount+polygons===0)throw Error('لم يتم العثور على كيانات مدعومة. يدعم هذا الإصدار POINT وLINE وLWPOLYLINE فقط.');
+ return {points,lines:linesCount,polygons,skipped};
 }
 async function importFile(f){
  const ext=f.name.split('.').pop().toLowerCase();status('importStatus','جارٍ قراءة '+f.name+' ...');
  try{
  if(ext==='pdf'){pdfDoc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;activePdfName=f.name.replace(/\.pdf$/i,'');$('pdfTools').classList.remove('hidden');await renderPdf();status('importStatus','تم فتح PDF: '+pdfDoc.numPages+' صفحة. عالج الخلفية ثم أدخل إحداثيات BL وTR للمعايرة.')}
- else if(ext==='dxf'){parseDxf(await f.text());status('importStatus','اكتملت قراءة كيانات DXF المدعومة (POINT / LINE / LWPOLYLINE / POLYLINE).')}
+ else if(ext==='dxf'){const r=parseDxf(await f.text());status('importStatus','اكتمل استيراد DXF: '+r.points+' نقطة، '+r.lines+' خط، '+r.polygons+' مضلع. كيانات غير مدعومة أو غير صالحة: '+r.skipped+'. تُفسّر الإحداثيات وفق CRS المختار؛ تحقق من وحدات الملف ونظامه قبل الاعتماد المساحي.')}
  else if(ext==='kml'){const xml=new DOMParser().parseFromString(await f.text(),'text/xml');const feats=[];xml.querySelectorAll('Placemark').forEach(pm=>{const poly=pm.querySelector('Polygon coordinates'),line=pm.querySelector('LineString coordinates'),point=pm.querySelector('Point coordinates'),el=poly||line||point;if(!el)return;const coords=el.textContent.trim().split(/\s+/).map(s=>s.split(',').slice(0,2).map(Number)).filter(c=>c.length===2&&c.every(Number.isFinite));if(poly&&coords.length>=3)feats.push({type:'Feature',properties:{name:pm.querySelector('name')?.textContent||''},geometry:{type:'Polygon',coordinates:[coords]}});else if(line&&coords.length>1)feats.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:coords}});else if(coords[0])feats.push({type:'Feature',properties:{},geometry:{type:'Point',coordinates:coords[0]}})});addGeoJSON({type:'FeatureCollection',features:feats});status('importStatus','تم استيراد KML.')}
  else if(ext==='kmz'){const z=await JSZip.loadAsync(f);const k=Object.keys(z.files).find(n=>n.toLowerCase().endsWith('.kml'));if(!k)throw Error('لا يوجد KML داخل KMZ');const t=await z.file(k).async('text');const temp=new File([t],'inside.kml');await importFile(temp)}
  else if(ext==='geojson'||ext==='json'){addGeoJSON(JSON.parse(await f.text()));status('importStatus','تم استيراد GeoJSON.')}
