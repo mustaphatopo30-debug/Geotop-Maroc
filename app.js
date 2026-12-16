@@ -8,6 +8,8 @@ const CRS={
 };
 Object.entries(CRS).forEach(([k,v])=>proj4.defs(k,v));
 const map=L.map('map').setView([30.4,-9.6],8);
+$('gotoLatLon').onclick=()=>{const lat=+$('coordLat').value,lon=+$('coordLon').value;if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return alert('أدخل Latitude وLongitude صحيحين');map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('Lat '+lat+' / Lon '+lon).openPopup()};
+
 const base={
  osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'})
