@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b35"><title>GeoTop Maroc</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#172b28;background:#f3f6f4}*{box-sizing:border-box}body{margin:0}.top{background:#123b35;color:white;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}.top h1{font-size:20px;margin:0}.top small{opacity:.8}.wrap{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 62px)}aside{padding:14px;overflow:auto;background:white;border-left:1px solid #dbe4df}#map{height:100%;min-height:420px}.card{border:1px solid #dce5e0;border-radius:12px;padding:12px;margin-bottom:12px}.card h2{font-size:15px;margin:0 0 10px}.muted{color:#64736d;font-size:12px;line-height:1.7}label{display:block;font-size:13px;margin:9px 0 5px}select,input,button{font:inherit;width:100%;padding:9px;border:1px solid #cbd8d1;border-radius:8px;background:white}button{background:#176b56;color:white;border:0;margin-top:8px;cursor:pointer}button.secondary{background:#e8f0ec;color:#174b3e}button:disabled{opacity:.5} .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:#f0f5f2;border-radius:8px;padding:9px}.stat b{display:block;font-size:18px}.stat span{font-size:11px;color:#64736d}.row{display:flex;gap:7px}.row>*{flex:1}.notice{font-size:11px;color:#697a73;line-height:1.7}@media(max-width:760px){.wrap{display:flex;flex-direction:column;height:auto}aside{order:2;border:0}.mapbox{height:54vh;order:1}#map{min-height:380px}.top h1{font-size:17px}}
+</style>
+</head>
+<body>
+<header class="top"><div><h1>GeoTop Maroc</h1><small>أدوات أولية للمسح الطبوغرافي</small></div><small>نسخة تجريبية MVP</small></header>
+<div class="wrap"><aside>
+<section class="card"><h2>نظام الإحداثيات</h2><label for="crs">اختر النظام</label><select id="crs"><option value="EPSG:4326">WGS 84 — خطوط العرض والطول</option><option value="EPSG:26191">Merchich / Nord Maroc (Zone 1) — تجريبي</option><option value="EPSG:26192">Merchich / Sud Maroc (Zone 2) — تجريبي</option><option value="EPSG:26193">Merchich / Sahara Nord (Zone 3) — تجريبي</option><option value="EPSG:26194">Merchich / Sahara Sud (Zone 4) — تجريبي</option></select><p class="notice">اختيار Lambert ظاهر للتجربة فقط؛ التحويل المتري الدقيق غير مفعّل في هذه النسخة.</p></section>
+<section class="card"><h2>تحديد القطعة</h2><p class="muted">استعمل أدوات الرسم أعلى الخريطة لإضافة مضلع أو خط أو نقطة.</p><div class="stats"><div class="stat"><b id="area">—</b><span>المساحة (هكتار)</span></div><div class="stat"><b id="perim">—</b><span>المحيط (متر)</span></div></div><button id="save">حفظ المشروع محلياً</button><button id="clear" class="secondary">مسح الرسومات</button></section>
+<section class="card"><h2>استيراد / تصدير</h2><label for="file">استيراد ملف KML أو CSV</label><input id="file" type="file" accept=".kml,.csv,.txt">
+<div class="row"><button id="exportKml">تصدير KML</button><button id="exportCsv" class="secondary">تصدير CSV</button></div></section>
+<section class="card"><h2>الموقع الحالي</h2><button id="gps">تحديد موقعي عبر GPS</button><p id="coords" class="muted">لم يتم تحديد الموقع بعد.</p></section>
+<section class="card"><h2>حول النسخة</h2><p class="notice">هذه نسخة أولية للاختبار وليست أداة مساحية معتمدة. لا تعتمد نتائجها في الوثائق العقارية أو الأشغال الدقيقة. تتطلب الخريطة اتصالاً بالإنترنت.</p></section>
+</aside><main class="mapbox"><div id="map"></div></main></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script><script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+<script>
+const map=L.map('map').setView([30.4,-9.6],8);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const drawn=new L.FeatureGroup().addTo(map);
+map.addControl(new L.Control.Draw({edit:{featureGroup:drawn},draw:{circle:false,circlemarker:false,rectangle:true,polygon:true,polyline:true,marker:true}}));
+function stats(){let a=0,p=0;drawn.eachLayer(l=>{if(l instanceof L.Polygon){const g=l.toGeoJSON();a+=turf.area(g);p+=turf.length(turf.polygonToLine(g),{units:'meters'});}});document.getElementById('area').textContent=(a/10000).toFixed(4);document.getElementById('perim').textContent=p.toFixed(2)}
+map.on(L.Draw.Event.CREATED,e=>{drawn.addLayer(e.layer);stats()});map.on(L.Draw.Event.EDITED,stats);map.on(L.Draw.Event.DELETED,stats);
+function download(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+function features(){return drawn.toGeoJSON().features}
+document.getElementById('save').onclick=()=>{localStorage.setItem('geotop-project',JSON.stringify(drawn.toGeoJSON()));alert('تم الحفظ على هذا الجهاز')};
+const saved=localStorage.getItem('geotop-project');if(saved){try{L.geoJSON(JSON.parse(saved),{onEachFeature:(f,l)=>drawn.addLayer(l)});stats()}catch(e){}}
+document.getElementById('clear').onclick=()=>{if(confirm('مسح جميع الرسومات؟')){drawn.clearLayers();stats()}};
+document.getElementById('exportKml').onclick=()=>{const gj=drawn.toGeoJSON();download('GeoTop-Maroc.kml','<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+gj.features.map(f=>{const g=f.geometry;if(g.type==='Polygon')return '<Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>'+g.coordinates[0].map(c=>c.join(',')).join(' ')+'</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>';if(g.type==='Point')return '<Placemark><Point><coordinates>'+g.coordinates.join(',')+'</coordinates></Point></Placemark>';return ''}).join('')+'</Document></kml>','application/vnd.google-earth.kml+xml')};
+document.getElementById('exportCsv').onclick=()=>{let rows=['longitude,latitude'];drawn.eachLayer(l=>{if(l.getLatLngs){let x=l.getLatLngs();(Array.isArray(x[0])?x.flat():x).forEach(p=>{if(p.lat!==undefined)rows.push(p.lng+','+p.lat)})}else if(l.getLatLng){let p=l.getLatLng();rows.push(p.lng+','+p.lat)}});download('GeoTop-points.csv',rows.join('\n'),'text/csv')};
+document.getElementById('gps').onclick=()=>{if(!navigator.geolocation){alert('GPS غير مدعوم');return}navigator.geolocation.getCurrentPosition(pos=>{const {latitude,longitude,accuracy}=pos.coords;map.setView([latitude,longitude],17);L.marker([latitude,longitude]).addTo(map).bindPopup('موقعك التقريبي').openPopup();document.getElementById('coords').textContent='Lat: '+latitude.toFixed(7)+' / Lon: '+longitude.toFixed(7)+' / دقة GPS: '+accuracy.toFixed(1)+' م'},e=>alert('تعذر تحديد الموقع: '+e.message),{enableHighAccuracy:true})};
+document.getElementById('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();try{if(f.name.toLowerCase().endsWith('.kml')){const xml=new DOMParser().parseFromString(t,'text/xml');const coords=[...xml.getElementsByTagName('coordinates')];coords.forEach(el=>{const pts=el.textContent.trim().split(/\s+/).map(s=>s.split(',').slice(0,2).map(Number)).filter(c=>c.length===2&&!c.some(Number.isNaN));if(pts.length>=3)drawn.addLayer(L.polygon(pts.map(c=>[c[1],c[0]])));else pts.forEach(c=>drawn.addLayer(L.marker([c[1],c[0]])))})}else{t.split(/\r?\n/).slice(1).forEach(line=>{const c=line.split(/[;,\t ]+/).map(Number);if(c.length>=2&&c.every(Number.isFinite))drawn.addLayer(L.marker([c[1],c[0]]))})}stats();alert('تم استيراد العناصر الممكنة')}catch(err){alert('تعذر قراءة الملف')}}};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
