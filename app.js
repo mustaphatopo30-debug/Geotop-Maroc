@@ -7,8 +7,8 @@ const CRS={
  "EPSG:26195":"+proj=lcc +lat_1=22.5 +lat_0=22.5 +lon_0=-5.4 +k_0=0.999616437 +x_0=1500000 +y_0=400000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs"
 };
 Object.entries(CRS).forEach(([k,v])=>proj4.defs(k,v));
-const map=L.map('map').setView([30.4,-9.6],8);
-$('gotoLatLon').onclick=()=>{const lat=+$('coordLat').value,lon=+$('coordLon').value;if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return alert('أدخل Latitude وLongitude صحيحين');map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('Lat '+lat+' / Lon '+lon).openPopup()};
+const savedCrs=localStorage.getItem('geotop-crs');if(savedCrs&&CRS[savedCrs])$('crs').value=savedCrs;$('startupCrs').value=$('crs').value;\nconst map=L.map('map').setView([30.4,-9.6],7);L.control.scale({metric:true,imperial:false,position:'bottomleft'}).addTo(map);\n$('startWithCrs').onclick=()=>{const selected=$('startupCrs').value;if(!CRS[selected]&&selected!=='EPSG:4326')return alert('اختر نظام إحداثيات صحيحاً');$('crs').value=selected;localStorage.setItem('geotop-crs',selected);$('crsGate').classList.add('hidden')};\n$('crs').onchange=()=>{localStorage.setItem('geotop-crs',$('crs').value);$('startupCrs').value=$('crs').value};\nmap.on('click',e=>{const [x,y]=fromWgs(e.latlng.lng,e.latlng.lat);$('mapCoordinates').textContent=currentCrs()==='EPSG:4326'?'Lat '+e.latlng.lat.toFixed(7)+' / Lon '+e.latlng.lng.toFixed(7):'X '+x.toFixed(3)+' / Y '+y.toFixed(3)+' · '+currentCrs()});
+$('gotoLatLon').onclick=()=>{if($('coordLat').value.trim()===''||$('coordLon').value.trim()==='')return alert('أدخل Latitude وLongitude');const lat=+$('coordLat').value,lon=+$('coordLon').value;if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return alert('أدخل Latitude وLongitude صحيحين');map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('Lat '+lat+' / Lon '+lon).openPopup()};
 
 const base={
  osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
@@ -30,7 +30,7 @@ function saved(){localStorage.setItem('geotop-project-v2',JSON.stringify(gj()))}
 $('save').onclick=()=>{saved();alert('تم حفظ المشروع محلياً على هذا الجهاز')};
 try{const s=localStorage.getItem('geotop-project-v2')||localStorage.getItem('geotop-project');if(s)L.geoJSON(JSON.parse(s),{onEachFeature:(f,l)=>drawn.addLayer(l)});stats()}catch(e){}
 $('clear').onclick=()=>{if(confirm('مسح جميع الرسومات؟')){drawn.clearLayers();stats()}};
-$('gotoXY').onclick=()=>{const x=+$('coordX').value,y=+$('coordY').value;if(!Number.isFinite(x)||!Number.isFinite(y))return alert('أدخل X وY');try{const [lon,lat]=toWgs(x,y);map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('X '+x+' / Y '+y).openPopup()}catch(e){alert('تعذر تحويل الإحداثيات؛ تحقق من CRS')}}; 
+$('gotoXY').onclick=()=>{if($('coordX').value.trim()===''||$('coordY').value.trim()==='')return alert('أدخل X وY');const x=+$('coordX').value,y=+$('coordY').value;if(!Number.isFinite(x)||!Number.isFinite(y))return alert('أدخل X وY صحيحين');try{const [lon,lat]=toWgs(x,y);map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('X '+x+' / Y '+y).openPopup()}catch(e){alert('تعذر تحويل الإحداثيات؛ تحقق من CRS')}}; 
 $('gps').onclick=()=>{if(!navigator.geolocation)return alert('GPS غير مدعوم');navigator.geolocation.getCurrentPosition(p=>{const {latitude,longitude,accuracy}=p.coords;map.setView([latitude,longitude],17);L.marker([latitude,longitude]).addTo(drawn).bindPopup('GPS').openPopup();$('coords').textContent='Lat '+latitude.toFixed(7)+' / Lon '+longitude.toFixed(7)+' / accuracy '+accuracy.toFixed(1)+'m'},e=>alert(e.message),{enableHighAccuracy:true})};
 function addGeoJSON(data){L.geoJSON(data,{pointToLayer:(f,ll)=>L.marker(ll),onEachFeature:(f,l)=>drawn.addLayer(l)});stats();map.fitBounds(drawn.getBounds(),{maxZoom:17})}
 function parseDxf(text){
