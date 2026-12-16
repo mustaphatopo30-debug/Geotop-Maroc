@@ -1,0 +1,89 @@
+/* GeoTop Maroc v2 */
+const $=id=>document.getElementById(id);
+const CRS={
+ "EPSG:26191":"+proj=lcc +lat_1=33.3 +lat_0=33.3 +lon_0=-5.4 +k_0=0.999625769 +x_0=500000 +y_0=300000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs",
+ "EPSG:26192":"+proj=lcc +lat_1=29.7 +lat_0=29.7 +lon_0=-5.4 +k_0=0.999615596 +x_0=500000 +y_0=300000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs",
+ "EPSG:26194":"+proj=lcc +lat_1=26.1 +lat_0=26.1 +lon_0=-5.4 +k_0=0.999616304 +x_0=1200000 +y_0=400000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs",
+ "EPSG:26195":"+proj=lcc +lat_1=22.5 +lat_0=22.5 +lon_0=-5.4 +k_0=0.999616437 +x_0=1500000 +y_0=400000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs"
+};
+Object.entries(CRS).forEach(([k,v])=>proj4.defs(k,v));
+const map=L.map('map').setView([30.4,-9.6],8);
+const base={
+ osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
+ sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'})
+};base.osm.addTo(map);
+$('basemap').onchange=()=>{Object.values(base).forEach(l=>map.removeLayer(l));base[$('basemap').value].addTo(map)};
+const drawn=new L.FeatureGroup().addTo(map);
+map.addControl(new L.Control.Draw({edit:{featureGroup:drawn},draw:{circle:false,circlemarker:false,rectangle:true,polygon:true,polyline:true,marker:true}}));
+let pdfDoc=null,pdfCanvas=null,pdfOverlay=null,rawPdfCanvas=null,activePdfName='plan';
+function status(id,msg){$(id).textContent=msg}
+function currentCrs(){return $('crs').value}
+function toWgs(x,y){if(currentCrs()==='EPSG:4326')return [x,y];return proj4(currentCrs(),'EPSG:4326',[x,y])}
+function fromWgs(lon,lat){if(currentCrs()==='EPSG:4326')return [lon,lat];return proj4('EPSG:4326',currentCrs(),[lon,lat])}
+function stats(){let a=0,p=0;drawn.eachLayer(l=>{if(l instanceof L.Polygon){const g=l.toGeoJSON();a+=turf.area(g);p+=turf.length(turf.polygonToLine(g),{units:'meters'})}});$('area').textContent=(a/10000).toFixed(4);$('perim').textContent=p.toFixed(2)}
+map.on(L.Draw.Event.CREATED,e=>{drawn.addLayer(e.layer);stats()});map.on(L.Draw.Event.EDITED,stats);map.on(L.Draw.Event.DELETED,stats);
+function dl(name,data,type){const blob=data instanceof Blob?data:new Blob([data],{type});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+function gj(){return drawn.toGeoJSON()}
+function saved(){localStorage.setItem('geotop-project-v2',JSON.stringify(gj()))}
+$('save').onclick=()=>{saved();alert('تم حفظ المشروع محلياً على هذا الجهاز')};
+try{const s=localStorage.getItem('geotop-project-v2')||localStorage.getItem('geotop-project');if(s)L.geoJSON(JSON.parse(s),{onEachFeature:(f,l)=>drawn.addLayer(l)});stats()}catch(e){}
+$('clear').onclick=()=>{if(confirm('مسح جميع الرسومات؟')){drawn.clearLayers();stats()}};
+$('gotoXY').onclick=()=>{const x=+$('coordX').value,y=+$('coordY').value;if(!Number.isFinite(x)||!Number.isFinite(y))return alert('أدخل X وY');try{const [lon,lat]=toWgs(x,y);map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('X '+x+' / Y '+y).openPopup()}catch(e){alert('تعذر تحويل الإحداثيات؛ تحقق من CRS')}}; 
+$('gps').onclick=()=>{if(!navigator.geolocation)return alert('GPS غير مدعوم');navigator.geolocation.getCurrentPosition(p=>{const {latitude,longitude,accuracy}=p.coords;map.setView([latitude,longitude],17);L.marker([latitude,longitude]).addTo(drawn).bindPopup('GPS').openPopup();$('coords').textContent='Lat '+latitude.toFixed(7)+' / Lon '+longitude.toFixed(7)+' / accuracy '+accuracy.toFixed(1)+'m'},e=>alert(e.message),{enableHighAccuracy:true})};
+function addGeoJSON(data){L.geoJSON(data,{pointToLayer:(f,ll)=>L.marker(ll),onEachFeature:(f,l)=>drawn.addLayer(l)});stats();map.fitBounds(drawn.getBounds(),{maxZoom:17})}
+function parseDxf(text){
+ const lines=text.replace(/\r/g,'').split('\n'),pairs=[];for(let i=0;i+1<lines.length;i+=2)pairs.push([lines[i].trim(),lines[i+1].trim()]);
+ let ents=false,cur=null,all=[];
+ for(const [code,val] of pairs){if(code==='2'&&val==='ENTITIES'){ents=true;continue}if(code==='0'&&val==='ENDSEC'){if(cur)all.push(cur);break}if(!ents)continue;if(code==='0'){if(cur)all.push(cur);cur={type:val,pts:[]};continue}if(!cur)continue;
+ if((code==='10'||code==='11'||code==='12'||code==='13')&&Number.isFinite(+val))cur.pts.push({x:+val,y:null});else if((code==='20'||code==='21'||code==='22'||code==='23')&&Number.isFinite(+val)){for(let j=cur.pts.length-1;j>=0;j--)if(cur.pts[j].y===null){cur.pts[j].y=+val;break}}
+ if(code==='70')cur.closed=(+val&1)===1;
+ }
+ if(cur)all.push(cur);
+ all.forEach(e=>{const pts=e.pts.filter(p=>p.y!==null).map(p=>{const [lon,lat]=toWgs(p.x,p.y);return [lat,lon]});if(e.type==='POINT'&&pts[0])drawn.addLayer(L.marker(pts[0]));else if((e.type==='LINE'||e.type==='LWPOLYLINE'||e.type==='POLYLINE')&&pts.length>1){if(e.type!=='LINE'&&(e.closed||pts.length>2))drawn.addLayer(L.polygon(pts));else drawn.addLayer(L.polyline(pts))}});
+ stats();if(drawn.getLayers().length)map.fitBounds(drawn.getBounds(),{maxZoom:17});
+}
+async function importFile(f){
+ const ext=f.name.split('.').pop().toLowerCase();status('importStatus','جارٍ قراءة '+f.name+' ...');
+ try{
+ if(ext==='pdf'){pdfDoc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;activePdfName=f.name.replace(/\.pdf$/i,'');$('pdfTools').classList.remove('hidden');await renderPdf();status('importStatus','تم فتح PDF: '+pdfDoc.numPages+' صفحة. عالج الخلفية ثم أدخل إحداثيات BL وTR للمعايرة.')}
+ else if(ext==='dxf'){parseDxf(await f.text());status('importStatus','اكتملت قراءة كيانات DXF المدعومة (POINT / LINE / LWPOLYLINE / POLYLINE).')}
+ else if(ext==='kml'){const xml=new DOMParser().parseFromString(await f.text(),'text/xml');const feats=[];xml.querySelectorAll('Placemark').forEach(pm=>{const poly=pm.querySelector('Polygon coordinates'),line=pm.querySelector('LineString coordinates'),point=pm.querySelector('Point coordinates'),el=poly||line||point;if(!el)return;const coords=el.textContent.trim().split(/\s+/).map(s=>s.split(',').slice(0,2).map(Number)).filter(c=>c.length===2&&c.every(Number.isFinite));if(poly&&coords.length>=3)feats.push({type:'Feature',properties:{name:pm.querySelector('name')?.textContent||''},geometry:{type:'Polygon',coordinates:[coords]}});else if(line&&coords.length>1)feats.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:coords}});else if(coords[0])feats.push({type:'Feature',properties:{},geometry:{type:'Point',coordinates:coords[0]}})});addGeoJSON({type:'FeatureCollection',features:feats});status('importStatus','تم استيراد KML.')}
+ else if(ext==='kmz'){const z=await JSZip.loadAsync(f);const k=Object.keys(z.files).find(n=>n.toLowerCase().endsWith('.kml'));if(!k)throw Error('لا يوجد KML داخل KMZ');const t=await z.file(k).async('text');const temp=new File([t],'inside.kml');await importFile(temp)}
+ else if(ext==='geojson'||ext==='json'){addGeoJSON(JSON.parse(await f.text()));status('importStatus','تم استيراد GeoJSON.')}
+ else if(ext==='csv'||ext==='txt'){const rows=(await f.text()).trim().split(/\r?\n/);let n=0;rows.forEach((r,i)=>{if(i===0&&/[a-zA-Z]/.test(r))return;const c=r.split(/[;,\t ]+/).map(Number);if(c.length>=2&&c.every(Number.isFinite)){let lon,lat;if(currentCrs()==='EPSG:4326'){lon=c[0];lat=c[1]}else [lon,lat]=toWgs(c[0],c[1]);drawn.addLayer(L.marker([lat,lon]));n++}});stats();status('importStatus','تم استيراد '+n+' نقطة CSV وفق CRS المختار.')}
+ else throw Error('صيغة غير مدعومة');
+ }catch(e){status('importStatus','تعذر الاستيراد: '+e.message)}
+}
+$('file').onchange=e=>{const f=e.target.files[0];if(f)importFile(f)};
+async function renderPdf(){
+ if(!pdfDoc)return;const page=await pdfDoc.getPage(Math.max(1,Math.min(pdfDoc.numPages,+$('pdfPage').value||1)));const vp=page.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;rawPdfCanvas=c;removeWhite();status('pdfStatus','تم عرض الصفحة. غيّر التسامح ثم اضغط معاينة، وبعدها أدخل إحداثيات الزوايا للمعايرة.');
+}
+function removeWhite(){
+ if(!rawPdfCanvas)return;const c=document.createElement('canvas');c.width=rawPdfCanvas.width;c.height=rawPdfCanvas.height;const x=c.getContext('2d');x.drawImage(rawPdfCanvas,0,0);const im=x.getImageData(0,0,c.width,c.height),d=im.data,t=+$('whiteTol').value;
+ for(let i=0;i<d.length;i+=4){const min=Math.min(d[i],d[i+1],d[i+2]),max=Math.max(d[i],d[i+1],d[i+2]);if(min>=255-t&&max-min<22)d[i+3]=0}
+ x.putImageData(im,0,0);pdfCanvas=c;$('pdfCanvas').width=c.width;$('pdfCanvas').height=c.height;$('pdfCanvas').getContext('2d').drawImage(c,0,0);
+}
+$('pdfPreview').onclick=()=>{removeWhite();status('pdfStatus','معاينة معالجة الخلفية البيضاء جاهزة. اضغط معايرة وإظهار بعد إدخال BL وTR.')};
+$('pdfPage').onchange=renderPdf;$('whiteTol').oninput=removeWhite;
+$('opacity').oninput=()=>{if(pdfOverlay)pdfOverlay.setOpacity(+$('opacity').value/100)};
+$('pdfPlace').onclick=()=>{
+ if(!pdfCanvas)return status('pdfStatus','ارفع PDF أولاً');
+ const vals=['blX','blY','trX','trY'].map(id=>+$(id).value);if(vals.some(v=>!Number.isFinite(v)))return status('pdfStatus','أدخل إحداثيات BL وTR الأربعة.');
+ try{const [blon,bllat]=toWgs(vals[0],vals[1]),[tron,trlat]=toWgs(vals[2],vals[3]);if(pdfOverlay)map.removeLayer(pdfOverlay);const url=pdfCanvas.toDataURL('image/png');pdfOverlay=L.imageOverlay(url,[[bllat,blon],[trlat,tron]],{opacity:+$('opacity').value/100,interactive:true}).addTo(map);map.fitBounds([[bllat,blon],[trlat,tron]]);status('pdfStatus','تم وضع المخطط على الخريطة باستخدام زاويتين متقابلتين. هذه معايرة مستطيلة؛ إذا كان المخطط مدوّراً أو مشوهاً فستحتاج 3 نقاط أو أكثر وتصحيحاً هندسياً.')}catch(e){status('pdfStatus','خطأ في الإحداثيات: '+e.message)}
+};
+$('pdfDownload').onclick=()=>{if(!pdfCanvas)return;pdfCanvas.toBlob(b=>dl(activePdfName+'-transparent.png',b,'image/png'))};
+function dxfOut(){
+ const out=['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC','0','SECTION','2','ENTITIES'];
+ drawn.eachLayer(l=>{let geom=l.toGeoJSON().geometry;if(geom.type==='Point'){const [x,y]=fromWgs(geom.coordinates[0],geom.coordinates[1]);out.push('0','POINT','8','GEOTOP','10',x,'20',y,'30','0')}
+ else{let rings=geom.type==='Polygon'?geom.coordinates:[geom.coordinates];rings.forEach(r=>{if(r.length<2)return;const isPoly=geom.type==='Polygon'||l instanceof L.Polygon;out.push('0',isPoly?'LWPOLYLINE':'LWPOLYLINE','8','GEOTOP','90',String(r.length),'70',isPoly?'1':'0');r.forEach(c=>{const [x,y]=fromWgs(c[0],c[1]);out.push('10',x.toFixed(3),'20',y.toFixed(3))})})}});
+ out.push('0','ENDSEC','0','EOF');return out.join('\r\n');
+}
+$('exportDxf').onclick=()=>dl('GeoTop-Maroc.dxf',dxfOut(),'application/dxf');
+$('exportGeo').onclick=()=>dl('GeoTop-Maroc.geojson',JSON.stringify(gj(),null,2),'application/geo+json');
+$('exportCsv').onclick=()=>{const rows=['X,Y,Z'];drawn.eachLayer(l=>{const g=l.toGeoJSON().geometry;const add=c=>{const [x,y]=fromWgs(c[0],c[1]);rows.push(x.toFixed(3)+','+y.toFixed(3)+',')};if(g.type==='Point')add(g.coordinates);else (g.type==='Polygon'?g.coordinates.flat():g.coordinates).forEach(add)});dl('GeoTop-coordinates.csv',rows.join('\n'),'text/csv')};
+$('exportKml').onclick=()=>{const g=gj();const p=g.features.map(f=>{const z=f.geometry;if(z.type==='Point')return '<Placemark><Point><coordinates>'+z.coordinates.join(',')+'</coordinates></Point></Placemark>';if(z.type==='LineString')return '<Placemark><LineString><coordinates>'+z.coordinates.map(c=>c.join(',')).join(' ')+'</coordinates></LineString></Placemark>';if(z.type==='Polygon')return '<Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>'+z.coordinates[0].map(c=>c.join(',')).join(' ')+'</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>';return ''}).join('');dl('GeoTop-Maroc.kml','<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+p+'</Document></kml>','application/vnd.google-earth.kml+xml')};
+async function elevations(coords){const loc=coords.map(c=>c[1]+','+c[0]).join('|');const url='https://api.opentopodata.org/v1/srtm90m?locations='+encodeURIComponent(loc);const r=await fetch(url);if(!r.ok)throw Error('خدمة الارتفاعات غير متاحة');const j=await r.json();if(j.status!=='OK')throw Error(j.error||'فشل طلب DEM');return j.results}
+$('elevate').onclick=async()=>{const pts=[];drawn.eachLayer(l=>{const g=l.toGeoJSON().geometry;if(g.type==='Point')pts.push(g.coordinates);else if(g.type==='LineString')pts.push(...g.coordinates);else if(g.type==='Polygon')pts.push(...g.coordinates[0])});if(!pts.length)return status('elevStatus','أضف نقاطاً أو خطاً أو مضلعاً أولاً');try{const res=await elevations(pts.slice(0,100));status('elevStatus',res.map((p,i)=>(i+1)+': '+(p.elevation??'لا توجد قيمة')+' m').join('\n')+'\nالمصدر: SRTM 90m عبر OpenTopoData.')}catch(e){status('elevStatus','تعذر جلب الارتفاعات: '+e.message)}};
+$('profile').onclick=async()=>{let line=null;drawn.eachLayer(l=>{if(!line&&l instanceof L.Polyline&&!(l instanceof L.Polygon))line=l});if(!line)return status('elevStatus','ارسم خطاً واحداً على الأقل لحساب المقطع');const latlngs=line.getLatLngs(),a=latlngs[0],b=latlngs[latlngs.length-1],dist=map.distance(a,b),step=Math.max(5,+$('spacing').value||20),n=Math.min(100,Math.max(2,Math.ceil(dist/step)+1)),pts=[];for(let i=0;i<n;i++){const t=i/(n-1);pts.push([a.lng+(b.lng-a.lng)*t,a.lat+(b.lat-a.lat)*t])}try{const res=await elevations(pts);const rows=res.map((v,i)=>((dist*i/(n-1)).toFixed(1)+'m : '+(v.elevation??'—')+'m'));status('elevStatus','مقطع طولي تقريبي\n'+rows.join('\n')+'\nالمسافة '+dist.toFixed(1)+'m. دقة مصدر الارتفاع نحو 90م؛ التباعد الحسابي لا يزيد دقة DEM.')}catch(e){status('elevStatus','تعذر حساب المقطع: '+e.message)}};
+$('volume').onclick=()=>{const area=+$('area').textContent*10000,g=+$('groundZ').value,d=+$('designZ').value;if(!Number.isFinite(area)||area<=0||!Number.isFinite(g)||!Number.isFinite(d))return status('volumeStatus','ارسم مضلعاً وأدخل منسوبي الأرض والتصميم.');const diff=d-g,vol=Math.abs(diff)*area;status('volumeStatus',(diff>0?'ردم تقريبي':'حفر تقريبي')+' : '+vol.toFixed(1)+' m³\nفرق المنسوب: '+diff.toFixed(2)+'m\nالحساب يفترض منسوباً متوسطاً ثابتاً على كامل المساحة؛ لا يمثل cubature شبكياً ولا يصلح للتنفيذ.')}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
