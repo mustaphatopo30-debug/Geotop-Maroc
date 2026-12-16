@@ -7,9 +7,19 @@ const CRS={
  "EPSG:26195":"+proj=lcc +lat_1=22.5 +lat_0=22.5 +lon_0=-5.4 +k_0=0.999616437 +x_0=1500000 +y_0=400000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs"
 };
 Object.entries(CRS).forEach(([k,v])=>proj4.defs(k,v));
-const savedCrs=localStorage.getItem('geotop-crs');if(savedCrs&&CRS[savedCrs])$('crs').value=savedCrs;$('startupCrs').value=$('crs').value;
-const map=L.map('map').setView([30.4,-9.6],7);L.control.scale({metric:true,imperial:false,position:'bottomleft'}).addTo(map);
-$('startWithCrs').onclick=()=>{const selected=$('startupCrs').value;if(!CRS[selected]&&selected!=='EPSG:4326')return alert('اختر نظام إحداثيات صحيحاً');$('crs').value=selected;localStorage.setItem('geotop-crs',selected);$('crsGate').classList.add('hidden')};
+const savedCrs=localStorage.getItem('geotop-crs');if(savedCrs&&($('crs').querySelector('option[value="'+savedCrs+'"]'))) $('crs').value=savedCrs;
+$('startupCrs').value=$('crs').value;
+// Bind the start action before initializing the map or optional libraries.
+// This keeps the entry button usable even if a map tile/library fails to load.
+$('startWithCrs').addEventListener('click',()=>{
+ const selected=$('startupCrs').value;
+ if(!$('crs').querySelector('option[value="'+selected+'"]')){alert('اختر نظام إحداثيات صحيحاً');return}
+ $('crs').value=selected;
+ try{localStorage.setItem('geotop-crs',selected)}catch(e){console.warn('Local storage unavailable',e)}
+ $('crsGate').classList.add('hidden');
+ if(window.geoTopMap){setTimeout(()=>window.geoTopMap.invalidateSize(),80)}
+});
+const map=window.geoTopMap=L.map('map').setView([30.4,-9.6],7);L.control.scale({metric:true,imperial:false,position:'bottomleft'}).addTo(map);
 $('crs').onchange=()=>{localStorage.setItem('geotop-crs',$('crs').value);$('startupCrs').value=$('crs').value};
 map.on('click',e=>{const [x,y]=fromWgs(e.latlng.lng,e.latlng.lat);$('mapCoordinates').textContent=currentCrs()==='EPSG:4326'?'Lat '+e.latlng.lat.toFixed(7)+' / Lon '+e.latlng.lng.toFixed(7):'X '+x.toFixed(3)+' / Y '+y.toFixed(3)+' · '+currentCrs()});
 $('gotoLatLon').onclick=()=>{if($('coordLat').value.trim()===''||$('coordLon').value.trim()==='')return alert('أدخل Latitude وLongitude');const lat=+$('coordLat').value,lon=+$('coordLon').value;if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return alert('أدخل Latitude وLongitude صحيحين');map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('Lat '+lat+' / Lon '+lon).openPopup()};
