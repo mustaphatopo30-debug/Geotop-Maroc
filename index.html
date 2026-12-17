@@ -53,7 +53,7 @@ body{overflow:hidden;background:#dce4e8}
 .topox-bottom{position:absolute;z-index:1000;left:10px;right:10px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
 .topox-bottom button{pointer-events:auto;width:54px;height:54px;font-size:26px}
 .topox-bottom .bottom-right{margin-left:auto}
-.leaflet-control-zoom{margin-left:10px!important;margin-top:82px!important}
+.leaflet-control-zoom{display:none!important}
 .leaflet-control-attribution{font-size:8px!important}
 .leaflet-draw{display:none!important}
 .crs-gate{z-index:3000}
@@ -91,7 +91,7 @@ body{overflow:hidden;background:#dce4e8}
 <select id="topCrs"><option value="EPSG:26192">Maroc - Zone 2</option><option value="EPSG:26191">Maroc - Zone 1</option><option value="EPSG:26194">Maroc - Zone 3</option><option value="EPSG:26195">Maroc - Zone 4</option><option value="EPSG:4326">WGS 84</option></select>
 <button id="topGoto" type="button">Aller à</button></div>
 <div class="topox-tools">
-<button type="button" title="Recherche" id="topSearch">⌕</button>
+<button type="button" title="Zoom avant" id="topZoomIn">+</button><button type="button" title="Zoom arrière" id="topZoomOut">−</button><div class="tool-gap"></div><button type="button" title="Recherche" id="topSearch">⌕</button>
 <button type="button" title="Ajouter un point" id="topPoint">●</button>
 <button type="button" title="Tracer une ligne" id="topLine">⌁</button>
 <button type="button" title="Tracer un polygone" id="topPolygon">△</button>
@@ -121,6 +121,7 @@ body{overflow:hidden;background:#dce4e8}
  $('topLine').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polyline)h._modes.polyline.handler.enable()};
  $('topPolygon').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polygon)h._modes.polygon.handler.enable()};
  $('topSearch').onclick=()=>{openPanel();$('goto-card').scrollIntoView({behavior:'smooth'});$('coordX').focus()};
+ $('topZoomIn').onclick=()=>window.geoTopMap&&window.geoTopMap.zoomIn();$('topZoomOut').onclick=()=>window.geoTopMap&&window.geoTopMap.zoomOut();
  $('map').addEventListener('click',()=>{});
  $('topCrs').value=$('crs').value;
 })();
