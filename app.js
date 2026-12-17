@@ -57,7 +57,8 @@ function exportSelectedAerial(bounds){
  const originalLabel=btn.textContent;
  btn.disabled=true;
  const tileSize=256, requestedZoom=20;
- // Keep the complete selected area while limiting mobile-browser memory use.
+ // Choose the highest cached imagery level that fits the complete selection
+ // within conservative browser-memory limits.
  const maxSide=6000, maxPixels=16000000, maxTiles=512;
  const project=(ll,z)=>{
   const n=Math.pow(2,z);
@@ -88,10 +89,8 @@ function exportSelectedAerial(bounds){
    }else done(false);
   };
   img.onload=()=>{
-   try{
-    ctx.drawImage(img,x*tileSize-left,y*tileSize-top);
-    done(true);
-   }catch(err){done(false)}
+   try{ctx.drawImage(img,x*tileSize-left,y*tileSize-top);done(true)}
+   catch(err){done(false)}
   };
   img.onerror=retry;
   timer=setTimeout(retry,12000);
@@ -100,7 +99,7 @@ function exportSelectedAerial(bounds){
  (async()=>{
   let result=null,lastError='';
   for(let zoom=requestedZoom;zoom>=10;zoom--){
-   btn.textContent=zoom+'…';
+   btn.textContent='جاري تجهيز مستوى '+zoom;
    const nw=project(bounds.getNorthWest(),zoom),se=project(bounds.getSouthEast(),zoom);
    const left=Math.floor(nw.x),top=Math.floor(nw.y),right=Math.ceil(se.x),bottom=Math.ceil(se.y);
    const width=right-left,height=bottom-top;
@@ -119,19 +118,32 @@ function exportSelectedAerial(bounds){
    for(let i=0;i<jobs.length;i+=4){
     const batch=await Promise.all(jobs.slice(i,i+4).map(loadOneTile));
     loaded+=batch.filter(Boolean).length;
+    btn.textContent='تحميل الصور '+Math.round(loaded/jobs.length*100)+'%';
    }
    if(loaded===jobs.length){result={canvas,zoom,width,height};break}
    lastError='تعذر تحميل بعض أجزاء الصور الجوية عند مستوى '+zoom;
   }
-  if(!result)throw Error(lastError||'المساحة كبيرة جداً. صغّر المستطيل قليلاً ثم أعد المحاولة.');
-  const sw=bounds.getSouthWest(),ne=bounds.getNorthEast();
+  if(!result)throw Error(lastError||'المساحة أكبر من قدرة الجهاز على إنشاء ملف واحد. قلّص المنطقة أو استخرجها على أجزاء.');
+  const sw=bounds.getSouthWest(),ne=bounds.getNorthEast(),center=bounds.getCenter();
   const bl=fromWgs(sw.lng,sw.lat),tr=fromWgs(ne.lng,ne.lat);
+  const groundResolution=156543.03392804097*Math.cos(center.lat*Math.PI/180)/Math.pow(2,result.zoom);
   const filename='GeoTop_'+currentCrs().replace(':','-')+'_BL_'+clean(bl[0])+'_'+clean(bl[1])+'_TR_'+clean(tr[0])+'_'+clean(tr[1])+'.jpg';
+  // Include required imagery attribution on the exported image.
+  const ctx=result.canvas.getContext('2d');
+  ctx.save();
+  ctx.font='12px Arial';
+  const credit='Imagery © Esri, Vantor, Earthstar Geographics, GIS User Community';
+  const pad=6, boxWidth=ctx.measureText(credit).width+pad*2;
+  ctx.fillStyle='rgba(255,255,255,0.82)';
+  ctx.fillRect(Math.max(0,result.width-boxWidth),Math.max(0,result.height-25),boxWidth,25);
+  ctx.fillStyle='#222';
+  ctx.fillText(credit,Math.max(4,result.width-boxWidth+pad),Math.max(14,result.height-8));
+  ctx.restore();
   result.canvas.toBlob(blob=>{
    finish();
    if(!blob){alert('تعذر إنشاء ملف JPG. حاول تحديد مساحة أصغر.');return}
    dl(filename,blob,'image/jpeg');
-   setTimeout(()=>alert('تم تجهيز الصورة الجوية كاملة.\\nالأبعاد: '+result.width+' × '+result.height+' بكسل\\nمستوى التكبير المستخدم: '+result.zoom),250);
+   setTimeout(()=>alert('تم استخراج كامل المنطقة المحددة.\\nالأبعاد: '+result.width+' × '+result.height+' بكسل\\nأعلى مستوى صور متاح ضمن حدود الجهاز: '+result.zoom+'\\nحجم البكسل الأرضي التقريبي: '+groundResolution.toFixed(2)+' متر/بكسل\\nملاحظة: هذا تقدير لمقياس البلاطات؛ التفاصيل الأصلية تختلف حسب تغطية الصور في الموقع.'),250);
   },'image/jpeg',0.96);
  })().catch(err=>{finish();alert('تعذر استخراج الصورة: '+err.message)});
 }
