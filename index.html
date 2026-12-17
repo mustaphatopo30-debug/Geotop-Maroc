@@ -32,6 +32,39 @@ button{cursor:pointer}button.primary,.card button:not(.secondary):not(.tool-link
 .footnote{border-top:1px solid var(--line);padding:9px 12px;font-size:9px;line-height:1.6;color:#74838c}
 .crs-gate{position:fixed;inset:0;z-index:3000;background:#142b3dcf;display:grid;place-items:center;padding:18px}.crs-dialog{width:min(440px,100%);background:#fff;border-radius:3px;padding:22px;box-shadow:0 18px 55px #06172266}.crs-dialog h2{margin:0 0 8px;color:var(--navy);font-size:20px}.crs-dialog p{font-size:13px;line-height:1.7;color:var(--muted)}.crs-dialog label{font-size:12px}.crs-dialog button{width:100%;margin-top:12px;padding:11px;border:0;border-radius:2px;background:var(--blue);color:white;font-weight:bold}.crs-dialog small{display:block;margin-top:10px;color:var(--muted);font-size:10px}
 @media(max-width:760px){body{overflow:auto}.app-header{height:48px;padding:0 8px}.brand{min-width:0}.brand h1{font-size:15px}.brand small,.header-tag{display:none}.header-tools select{width:145px}.main-toolbar{height:40px}.workspace{height:auto;min-height:calc(100vh - 88px);display:flex;flex-direction:column}.map-panel{height:54vh;min-height:340px;order:1}.side-panel{order:2;overflow:visible;border-left:0}.panel-head{padding:9px 12px}.card{margin-bottom:0}}
+
+/* TopoX-inspired full-screen map layout */
+body{overflow:hidden;background:#dce4e8}
+.app-header,.main-toolbar{display:none!important}
+.workspace{position:fixed;inset:0;height:100dvh!important;display:block!important}
+.map-panel{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+#map{height:100%;width:100%;min-height:100%}
+.side-panel{position:absolute;z-index:1200;top:62px;right:10px;bottom:62px;width:min(340px,calc(100vw - 20px));border:1px solid #aeb8c0;border-radius:2px;box-shadow:0 3px 14px #0004;overflow:auto;display:none}
+.side-panel.panel-open{display:block}
+.map-top-info,.map-bottom-info,.map-coordinates{display:none!important}
+.topox-top{position:absolute;z-index:1000;top:10px;left:10px;right:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;direction:ltr}
+.topox-top select,.topox-top button{height:42px;border:1px solid #aeb8c0;border-radius:0;background:#fff;color:#454b50;font-size:15px;font-weight:600;padding:0 12px;box-shadow:0 1px 4px #0003}
+.topox-top select{direction:ltr}
+.topox-tools{position:absolute;z-index:1000;left:10px;top:82px;display:flex;flex-direction:column;gap:0;direction:ltr}
+.topox-tools button,.topox-bottom button,.topox-gps{width:42px;height:48px;background:#fff;border:1px solid #b9c1c7;color:#4b5155;font-size:25px;display:grid;place-items:center;box-shadow:0 1px 3px #0003;padding:0}
+.topox-tools button+button{border-top:0}
+.topox-tools .tool-gap{height:14px}
+.topox-gps{position:absolute;z-index:1000;right:10px;top:82px;width:42px;height:48px;font-size:22px}
+.topox-bottom{position:absolute;z-index:1000;left:10px;right:10px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+.topox-bottom button{pointer-events:auto;width:54px;height:54px;font-size:26px}
+.topox-bottom .bottom-right{margin-left:auto}
+.leaflet-control-zoom{margin-left:10px!important;margin-top:82px!important}
+.leaflet-control-attribution{font-size:8px!important}
+.leaflet-draw{display:none!important}
+.crs-gate{z-index:3000}
+@media(min-width:761px){
+ .topox-top{left:20px;right:20px;max-width:720px}
+ .topox-tools{left:20px;top:82px}
+ .topox-gps{right:20px;top:82px}
+ .topox-bottom{left:20px;right:20px;bottom:20px}
+ .side-panel{right:20px;top:65px;bottom:20px}
+}
+
 </style></head><body>
 <div class="crs-gate" id="crsGate"><div class="crs-dialog"><h2>GeoTop Maroc</h2><p>اختر نظام الإحداثيات الذي ستعمل به. سيتم اعتماد اختيارك في البحث والاستيراد والتصدير إلى أن تغيّره.</p><label for="startupCrs">Système de coordonnées / الإسقاط</label><select id="startupCrs"><option value="EPSG:26192">Lambert Zone II — Sud Maroc</option><option value="EPSG:26191">Lambert Zone I — Nord Maroc</option><option value="EPSG:26194">Lambert Zone III — Sahara Nord</option><option value="EPSG:26195">Lambert Zone IV — Sahara Sud</option><option value="EPSG:4326">WGS 84 — Latitude / Longitude</option></select><button id="startWithCrs" type="button" onclick="try{var s=document.getElementById('startupCrs'),c=document.getElementById('crs'),g=document.getElementById('crsGate');if(!s||!c||!g){alert('تعذر فتح واجهة العمل');return}if(!Array.from(c.options).some(function(o){return o.value===s.value})){alert('اختر نظام إحداثيات صحيحاً');return}c.value=s.value;try{localStorage.setItem('geotop-crs',s.value)}catch(e){}g.classList.add('hidden');c.dispatchEvent(new Event('change'));if(window.geoTopMap)setTimeout(function(){window.geoTopMap.invalidateSize()},150)}catch(e){alert('تعذر بدء العمل: '+e.message)}">بدء العمل</button><small>يمكن تغيير النظام لاحقاً من الشريط العلوي.</small></div></div>\n<header class="app-header"><div class="brand"><div class="brand-mark">G</div><div><h1>GeoTop Maroc</h1><small>Cartographie & Topographie</small></div></div><div class="header-tools"><span class="header-tag">Système de coordonnées</span><select id="crs"><option value="EPSG:26192">Lambert Zone II — Sud Maroc</option><option value="EPSG:26191">Lambert Zone I — Nord Maroc</option><option value="EPSG:26194">Lambert Zone III — Sahara Nord</option><option value="EPSG:26195">Lambert Zone IV — Sahara Sud</option><option value="EPSG:4326">WGS 84 — Latitude / Longitude</option></select></div></header>
 <nav class="main-toolbar">
@@ -53,6 +86,42 @@ button{cursor:pointer}button.primary,.card button:not(.secondary):not(.tool-link
 <section class="card" id="elev-card"><h2><span class="num">05</span> Altitudes Z et profils</h2><div class="card-body"><p class="muted">Extraction d'altitudes depuis le modèle SRTM 90m (connexion Internet requise).</p><button id="elevate" class="primary" style="width:100%">Extraire les altitudes Z</button><label>Espacement des points de profil (m)</label><input id="spacing" type="number" value="20" min="5" max="100"><button id="profile" class="secondary" style="width:100%">Profil en long</button><button id="sections" class="secondary" style="width:100%">Profils en travers — 20m / largeur 40m</button><div id="elevStatus" class="status">Aucune extraction effectuée.</div></div></section>
 <section class="card" id="raster-card"><h2><span class="num">06</span> Carte et images satellites</h2><div class="card-body"><label>Fond cartographique</label><select id="basemap"><option value="osm">OpenStreetMap</option><option value="sat">Satellite — Esri World Imagery</option></select><button id="gps" class="secondary" style="width:100%">Ma position GPS</button><div id="coords" class="status">Position non déterminée.</div><p class="notice">Le téléchargement d'images géoréférencées haute résolution sera ajouté après intégration d'un fournisseur d'imagerie et de son mécanisme d'export.</p></div></section><div class="footnote">GeoTop Maroc — نسخة تطويرية. بيانات SRTM 90m تقريبية ولا تعوّض الرفع الطبوغرافي الميداني.</div>
 </aside>
-<main class="map-panel"><div id="map"></div><div class="map-top-info">GeoTop Maroc · Carte interactive · CRS actif</div><div class="map-bottom-info">Outils de dessin · Mesure · Navigation</div><div class="map-coordinates" id="mapCoordinates">انقر على الخريطة لعرض الإحداثيات</div></main>
+<main class="map-panel"><div id="map"></div>
+<div class="topox-top">
+<select id="topCrs"><option value="EPSG:26192">Maroc - Zone 2</option><option value="EPSG:26191">Maroc - Zone 1</option><option value="EPSG:26194">Maroc - Zone 3</option><option value="EPSG:26195">Maroc - Zone 4</option><option value="EPSG:4326">WGS 84</option></select>
+<button id="topGoto" type="button">Aller à</button></div>
+<div class="topox-tools">
+<button type="button" title="Recherche" id="topSearch">⌕</button>
+<button type="button" title="Ajouter un point" id="topPoint">●</button>
+<button type="button" title="Tracer une ligne" id="topLine">⌁</button>
+<button type="button" title="Tracer un polygone" id="topPolygon">△</button>
+<div class="tool-gap"></div>
+<button type="button" title="Déplacer / GPS" id="topMove">✥</button>
+<button type="button" title="Effacer les dessins" id="topErase">◇</button>
 </div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script><script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script><script src="https://unpkg.com/proj4@2.11.0/dist/proj4.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script src="app.js"></script></body></html>
+<button class="topox-gps" type="button" id="topGps" title="Ma position">♟</button>
+<div class="topox-bottom"><button id="topFiles" type="button" title="Fichiers">▣</button><button class="bottom-right" id="topLayers" type="button" title="Couches">▱</button></div>
+<div class="map-top-info">GeoTop Maroc</div><div class="map-bottom-info">Carte interactive</div><div class="map-coordinates" id="mapCoordinates">انقر على الخريطة لعرض الإحداثيات</div></main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script><script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script><script src="https://unpkg.com/proj4@2.11.0/dist/proj4.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script src="app.js"></script><script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const panel=document.querySelector('.side-panel');
+ const openPanel=()=>panel&&panel.classList.add('panel-open');
+ const closePanel=()=>panel&&panel.classList.remove('panel-open');
+ $('topCrs').addEventListener('change',e=>{$('crs').value=e.target.value;$('crs').dispatchEvent(new Event('change'))});
+ $('crs').addEventListener('change',e=>{$('topCrs').value=e.target.value});
+ $('topGoto').onclick=()=>{openPanel();$('goto-card').scrollIntoView({behavior:'smooth'})};
+ $('topFiles').onclick=()=>{openPanel();$('import-card').scrollIntoView({behavior:'smooth'});$('file').click()};
+ $('topLayers').onclick=()=>{openPanel();$('raster-card').scrollIntoView({behavior:'smooth'})};
+ $('topGps').onclick=()=>$('gps').click();
+ $('topErase').onclick=()=>$('clear').click();
+ $('topMove').onclick=()=>{closePanel();if(window.geoTopMap)window.geoTopMap.dragging.enable()};
+ $('topPoint').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.marker)h._modes.marker.handler.enable()};
+ $('topLine').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polyline)h._modes.polyline.handler.enable()};
+ $('topPolygon').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polygon)h._modes.polygon.handler.enable()};
+ $('topSearch').onclick=()=>{openPanel();$('goto-card').scrollIntoView({behavior:'smooth'});$('coordX').focus()};
+ $('map').addEventListener('click',()=>{});
+ $('topCrs').value=$('crs').value;
+})();
+</script></body></html>
