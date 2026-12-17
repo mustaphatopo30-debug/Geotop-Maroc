@@ -142,8 +142,20 @@ function exportSelectedAerial(bounds){
   result.canvas.toBlob(blob=>{
    finish();
    if(!blob){alert('تعذر إنشاء ملف JPG. حاول تحديد مساحة أصغر.');return}
-   dl(filename,blob,'image/jpeg');
-   setTimeout(()=>alert('تم استخراج كامل المنطقة المحددة.\\nالأبعاد: '+result.width+' × '+result.height+' بكسل\\nأعلى مستوى صور متاح ضمن حدود الجهاز: '+result.zoom+'\\nحجم البكسل الأرضي التقريبي: '+groundResolution.toFixed(2)+' متر/بكسل\\nملاحظة: هذا تقدير لمقياس البلاطات؛ التفاصيل الأصلية تختلف حسب تغطية الصور في الموقع.'),250);
+   const oldDialog=document.getElementById('imageExportConfirm');
+   if(oldDialog)oldDialog.remove();
+   const previewUrl=URL.createObjectURL(blob);
+   const dialog=document.createElement('div');
+   dialog.id='imageExportConfirm';
+   dialog.style.cssText='position:fixed;inset:0;z-index:5000;background:#102536bb;display:grid;place-items:center;padding:14px;direction:rtl';
+   dialog.innerHTML='<div style="width:min(560px,100%);max-height:92dvh;overflow:auto;background:#fff;border:1px solid #b9c5cc;padding:14px;box-shadow:0 8px 30px #0005;font-family:Arial,Tahoma,sans-serif;color:#263746"><h3 style="margin:0 0 10px;font-size:17px">مراجعة الصورة قبل التحميل</h3><img id="imageExportPreview" alt="معاينة الصورة الجوية" style="display:block;width:100%;max-height:48vh;object-fit:contain;background:#e8edf0;border:1px solid #d9e0e6"><div style="font-size:12px;line-height:1.9;margin:10px 0;overflow-wrap:anywhere">الملف: '+filename+'<br>الأبعاد: '+result.width+' × '+result.height+' بكسل<br>مستوى الصور: '+result.zoom+'<br>حجم البكسل الأرضي التقريبي: '+groundResolution.toFixed(2)+' متر/بكسل<br><span style="color:#687984">هذه قيمة تقريبية لمقياس البلاطات؛ التفاصيل الأصلية تختلف حسب تغطية الصور في الموقع.</span></div><div style="display:flex;gap:8px"><button id="confirmImageDownload" type="button" style="flex:1;padding:11px;border:0;background:#287eaa;color:white;font-weight:bold">الموافقة على التحميل</button><button id="cancelImageDownload" type="button" style="padding:11px 18px;border:1px solid #cbd4db;background:#f4f6f7;color:#344b59">إلغاء</button></div></div>';
+   document.body.appendChild(dialog);
+   dialog.querySelector('#imageExportPreview').src=previewUrl;
+   const closeDialog=()=>{URL.revokeObjectURL(previewUrl);dialog.remove()};
+   dialog.querySelector('#confirmImageDownload').onclick=()=>{dl(filename,blob,'image/jpeg');closeDialog()};
+   dialog.querySelector('#cancelImageDownload').onclick=closeDialog;
+   dialog.addEventListener('click',e=>{if(e.target===dialog)closeDialog()});
+   document.addEventListener('keydown',function esc(e){if(e.key==='Escape'&&document.getElementById('imageExportConfirm')){closeDialog();document.removeEventListener('keydown',esc)}});
   },'image/jpeg',0.96);
  })().catch(err=>{finish();alert('تعذر استخراج الصورة: '+err.message)});
 }
