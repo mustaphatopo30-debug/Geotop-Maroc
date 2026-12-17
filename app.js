@@ -28,7 +28,7 @@ map.on('click',e=>{const [x,y]=fromWgs(e.latlng.lng,e.latlng.lat);$('mapCoordina
 $('gotoLatLon').onclick=()=>{if($('coordLat').value.trim()===''||$('coordLon').value.trim()==='')return alert('أدخل Latitude وLongitude');const lat=+$('coordLat').value,lon=+$('coordLon').value;if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return alert('أدخل Latitude وLongitude صحيحين');map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('Lat '+lat+' / Lon '+lon).openPopup()};
 
 const base={
- osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,attribution:'© OpenStreetMap'}),
+ osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:23,crossOrigin:true,attribution:'© OpenStreetMap'}),
  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,crossOrigin:true,attribution:'Tiles © Esri'})
 };base.sat.addTo(map);$('basemap').value='sat';
 $('basemap').onchange=()=>{Object.values(base).forEach(l=>map.removeLayer(l));base[$('basemap').value].addTo(map)};
@@ -54,7 +54,7 @@ map.on(L.Draw.Event.CREATED,e=>{
 map.on(L.Draw.Event.EDITED,stats);map.on(L.Draw.Event.DELETED,stats);
 function exportSelectedAerial(bounds){
  const btn=$('topImageExport');btn.disabled=true;btn.textContent='…';
- const zoom=Math.min(19,Math.max(12,map.getZoom()+2));
+ const zoom=23; // أعلى مستوى بلاطات متاح في خدمة Esri World Imagery
  const n=Math.pow(2,zoom),size=256;
  const px=ll=>({x:(ll.lng+180)/360*n*size,y:(1-Math.asinh(Math.tan(ll.lat*Math.PI/180))/Math.PI)/2*n*size});
  const nw=px(bounds.getNorthWest()),se=px(bounds.getSouthEast());
