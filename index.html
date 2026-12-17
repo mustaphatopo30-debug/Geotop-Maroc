@@ -70,7 +70,8 @@ body{overflow:hidden;background:#dce4e8}
 
 
 /* No global tools drawer: each map control acts independently */
-.side-panel{display:none!important}
+.side-panel{display:contents!important}
+.side-panel .panel-head,.side-panel section:not(#goto-card),.side-panel .footnote{display:none!important}
 #goto-card{display:none;position:absolute;z-index:1600;top:62px;left:62px;right:auto;bottom:auto;width:min(330px,calc(100vw - 80px));max-height:calc(100dvh - 150px);overflow:auto;background:#fff;border:1px solid #aeb8c0;box-shadow:0 3px 14px #0005;padding:10px}
 #goto-card.tool-popup-open{display:block}
 #goto-card .card-body{display:block}
