@@ -30,7 +30,7 @@ $('gotoLatLon').onclick=()=>{if($('coordLat').value.trim()===''||$('coordLon').v
 const base={
  osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'})
-};base.osm.addTo(map);
+};base.sat.addTo(map);$('basemap').value='sat';
 $('basemap').onchange=()=>{Object.values(base).forEach(l=>map.removeLayer(l));base[$('basemap').value].addTo(map)};
 const drawn=new L.FeatureGroup().addTo(map);
 map.addControl(new L.Control.Draw({edit:{featureGroup:drawn},draw:{circle:false,circlemarker:false,rectangle:true,polygon:true,polyline:true,marker:true}}));
