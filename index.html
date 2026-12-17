@@ -113,10 +113,10 @@ body{overflow:hidden;background:#dce4e8}
 <button type="button" title="Effacer les dessins" id="topErase">◇</button>
 </div>
 <button class="topox-gps" type="button" id="topGps" title="Ma position">♟</button>
-<div class="topox-bottom"><button id="topFiles" type="button" title="Fichiers">▣</button><button class="bottom-right" id="topLayers" type="button" title="Couches">▱</button></div>
+<div class="topox-bottom"><button id="topFiles" type="button" title="Fichiers">▣</button><button id="topImageExport" type="button" title="Extraire image JPG">▧</button><button class="bottom-right" id="topLayers" type="button" title="Couches">▱</button></div>
 <div class="map-top-info">GeoTop Maroc</div><div class="map-bottom-info">Carte interactive</div><div class="map-coordinates" id="mapCoordinates">انقر على الخريطة لعرض الإحداثيات</div></main>
 </div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script><script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script><script src="https://unpkg.com/proj4@2.11.0/dist/proj4.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script src="app.js"></script><script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/leaflet-image@0.4.0/leaflet-image.js"></script><script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script><script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script><script src="https://unpkg.com/proj4@2.11.0/dist/proj4.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script src="app.js"></script><script>
 (function(){
  const $=id=>document.getElementById(id);
  const gotoCard=$('goto-card');
