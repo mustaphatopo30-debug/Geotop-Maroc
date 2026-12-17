@@ -33,7 +33,7 @@ const base={
 };base.sat.addTo(map);$('basemap').value='sat';
 $('basemap').onchange=()=>{Object.values(base).forEach(l=>map.removeLayer(l));base[$('basemap').value].addTo(map)};
 const drawn=new L.FeatureGroup().addTo(map);
-map.addControl(new L.Control.Draw({edit:{featureGroup:drawn},draw:{circle:false,circlemarker:false,rectangle:true,polygon:true,polyline:true,marker:true}}));
+const geoTopDrawControl=window.geoTopDrawControl=new L.Control.Draw({edit:{featureGroup:drawn},draw:{circle:false,circlemarker:false,rectangle:false,polygon:true,polyline:true,marker:true}});map.addControl(geoTopDrawControl);
 let pdfDoc=null,pdfCanvas=null,pdfOverlay=null,rawPdfCanvas=null,activePdfName='plan';
 function status(id,msg){$(id).textContent=msg}
 function currentCrs(){return $('crs').value}
