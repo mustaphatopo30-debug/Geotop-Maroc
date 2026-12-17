@@ -28,8 +28,8 @@ map.on('click',e=>{const [x,y]=fromWgs(e.latlng.lng,e.latlng.lat);$('mapCoordina
 $('gotoLatLon').onclick=()=>{if($('coordLat').value.trim()===''||$('coordLon').value.trim()==='')return alert('أدخل Latitude وLongitude');const lat=+$('coordLat').value,lon=+$('coordLon').value;if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return alert('أدخل Latitude وLongitude صحيحين');map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('Lat '+lat+' / Lon '+lon).openPopup()};
 
 const base={
- osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
- sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'})
+ osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,attribution:'© OpenStreetMap'}),
+ sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,crossOrigin:true,attribution:'Tiles © Esri'})
 };base.sat.addTo(map);$('basemap').value='sat';
 $('basemap').onchange=()=>{Object.values(base).forEach(l=>map.removeLayer(l));base[$('basemap').value].addTo(map)};
 const drawn=new L.FeatureGroup().addTo(map);
@@ -122,6 +122,22 @@ $('pdfPlace').onclick=()=>{
  try{const [blon,bllat]=toWgs(vals[0],vals[1]),[tron,trlat]=toWgs(vals[2],vals[3]);if(pdfOverlay)map.removeLayer(pdfOverlay);const url=pdfCanvas.toDataURL('image/png');pdfOverlay=L.imageOverlay(url,[[bllat,blon],[trlat,tron]],{opacity:+$('opacity').value/100,interactive:true}).addTo(map);map.fitBounds([[bllat,blon],[trlat,tron]]);status('pdfStatus','تم وضع المخطط على الخريطة باستخدام زاويتين متقابلتين. هذه معايرة مستطيلة؛ إذا كان المخطط مدوّراً أو مشوهاً فستحتاج 3 نقاط أو أكثر وتصحيحاً هندسياً.')}catch(e){status('pdfStatus','خطأ في الإحداثيات: '+e.message)}
 };
 $('pdfDownload').onclick=()=>{if(!pdfCanvas)return;pdfCanvas.toBlob(b=>dl(activePdfName+'-transparent.png',b,'image/png'))};
+
+$('topImageExport').onclick=()=>{
+ if(typeof leafletImage!=='function')return alert('مكتبة استخراج الصور لم تُحمّل. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.');
+ const b=map.getBounds(),sw=b.getSouthWest(),ne=b.getNorthEast();
+ const bl=fromWgs(sw.lng,sw.lat),tr=fromWgs(ne.lng,ne.lat);
+ const clean=n=>Number(n).toFixed(2).replace(/-/g,'m').replace('.','_');
+ const filename='GeoTop_'+currentCrs().replace(':','-')+'_BL_'+clean(bl[0])+'_'+clean(bl[1])+'_TR_'+clean(tr[0])+'_'+clean(tr[1])+'.jpg';
+ const btn=$('topImageExport');btn.disabled=true;btn.textContent='…';
+ leafletImage(map,(err,canvas)=>{
+  btn.disabled=false;btn.textContent='▧';
+  if(err||!canvas)return alert('تعذر استخراج الصورة. قد تكون بعض طبقات الخريطة تمنع التصدير بسبب إعدادات CORS.');
+  try{canvas.toBlob(blob=>{if(!blob)return alert('تعذر إنشاء ملف JPG');dl(filename,blob,'image/jpeg')},'image/jpeg',0.95)}
+  catch(e){alert('تعذر حفظ الصورة: '+e.message)}
+ });
+};
+
 function dxfOut(){
  const out=['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC','0','SECTION','2','ENTITIES'];
  drawn.eachLayer(l=>{let geom=l.toGeoJSON().geometry;if(geom.type==='Point'){const [x,y]=fromWgs(geom.coordinates[0],geom.coordinates[1]);out.push('0','POINT','8','GEOTOP','10',x,'20',y,'30','0')}
