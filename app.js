@@ -48,7 +48,7 @@ $('save').onclick=()=>{saved();alert('تم حفظ المشروع محلياً ع
 try{const s=localStorage.getItem('geotop-project-v2')||localStorage.getItem('geotop-project');if(s)L.geoJSON(JSON.parse(s),{onEachFeature:(f,l)=>drawn.addLayer(l)});stats()}catch(e){}
 $('clear').onclick=()=>{if(confirm('مسح جميع الرسومات؟')){drawn.clearLayers();stats()}};
 $('gotoXY').onclick=()=>{if($('coordX').value.trim()===''||$('coordY').value.trim()==='')return alert('أدخل X وY');const x=+$('coordX').value,y=+$('coordY').value;if(!Number.isFinite(x)||!Number.isFinite(y))return alert('أدخل X وY صحيحين');try{const [lon,lat]=toWgs(x,y);map.setView([lat,lon],17);L.marker([lat,lon]).addTo(drawn).bindPopup('X '+x+' / Y '+y).openPopup()}catch(e){alert('تعذر تحويل الإحداثيات؛ تحقق من CRS')}}; 
-$('gps').onclick=()=>{if(!navigator.geolocation)return alert('GPS غير مدعوم');navigator.geolocation.getCurrentPosition(p=>{const {latitude,longitude,accuracy}=p.coords;map.setView([latitude,longitude],17);L.marker([latitude,longitude]).addTo(drawn).bindPopup('GPS').openPopup();$('coords').textContent='Lat '+latitude.toFixed(7)+' / Lon '+longitude.toFixed(7)+' / accuracy '+accuracy.toFixed(1)+'m'},e=>alert(e.message),{enableHighAccuracy:true})};
+window.geoTopLocate=()=>{if(!navigator.geolocation)return alert('GPS غير مدعوم');navigator.geolocation.getCurrentPosition(p=>{const {latitude,longitude,accuracy}=p.coords;map.setView([latitude,longitude],17);L.marker([latitude,longitude]).addTo(drawn).bindPopup('GPS').openPopup();$('coords').textContent='Lat '+latitude.toFixed(7)+' / Lon '+longitude.toFixed(7)+' / accuracy '+accuracy.toFixed(1)+'m'},e=>alert(e.message),{enableHighAccuracy:true})};$('gps').onclick=window.geoTopLocate;
 function addGeoJSON(data){L.geoJSON(data,{pointToLayer:(f,ll)=>L.marker(ll),onEachFeature:(f,l)=>drawn.addLayer(l)});stats();map.fitBounds(drawn.getBounds(),{maxZoom:17})}
 function parseDxf(text){
  const lines=text.replace(/\r/g,'').split('\n');
@@ -103,6 +103,7 @@ async function importFile(f){
  else throw Error('صيغة غير مدعومة');
  }catch(e){status('importStatus','تعذر الاستيراد: '+e.message)}
 }
+window.geoTopImportFile=importFile;
 $('file').onchange=e=>{const f=e.target.files[0];if(f)importFile(f)};
 async function renderPdf(){
  if(!pdfDoc)return;const page=await pdfDoc.getPage(Math.max(1,Math.min(pdfDoc.numPages,+$('pdfPage').value||1)));const vp=page.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;rawPdfCanvas=c;removeWhite();status('pdfStatus','تم عرض الصفحة. غيّر التسامح ثم اضغط معاينة، وبعدها أدخل إحداثيات الزوايا للمعايرة.');
