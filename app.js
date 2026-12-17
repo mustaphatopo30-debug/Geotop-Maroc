@@ -29,7 +29,7 @@ $('gotoLatLon').onclick=()=>{if($('coordLat').value.trim()===''||$('coordLon').v
 
 const base={
  osm:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:23,crossOrigin:true,attribution:'© OpenStreetMap'}),
- sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,crossOrigin:true,attribution:'Tiles © Esri'})
+ sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,crossOrigin:true,attribution:'Tiles © Esri'})
 };base.sat.addTo(map);$('basemap').value='sat';
 $('basemap').onchange=()=>{Object.values(base).forEach(l=>map.removeLayer(l));base[$('basemap').value].addTo(map)};
 const drawn=new L.FeatureGroup().addTo(map);
@@ -54,7 +54,7 @@ map.on(L.Draw.Event.CREATED,e=>{
 map.on(L.Draw.Event.EDITED,stats);map.on(L.Draw.Event.DELETED,stats);
 function exportSelectedAerial(bounds){
  const btn=$('topImageExport');btn.disabled=true;btn.textContent='…';
- const zoom=23; // أعلى مستوى بلاطات متاح في خدمة Esri World Imagery
+ const zoom=20; // مستوى التكبير المعتمد لاستخراج الصور الجوية
  const n=Math.pow(2,zoom),size=256;
  const px=ll=>({x:(ll.lng+180)/360*n*size,y:(1-Math.asinh(Math.tan(ll.lat*Math.PI/180))/Math.PI)/2*n*size});
  const nw=px(bounds.getNorthWest()),se=px(bounds.getSouthEast());
