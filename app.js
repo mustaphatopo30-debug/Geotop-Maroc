@@ -53,39 +53,86 @@ map.on(L.Draw.Event.CREATED,e=>{
 });
 map.on(L.Draw.Event.EDITED,stats);map.on(L.Draw.Event.DELETED,stats);
 function exportSelectedAerial(bounds){
- const btn=$('topImageExport');btn.disabled=true;btn.textContent='…';
- const size=256, maxSide=10000, maxTiles=400, requestedZoom=20;
- const project=(ll,z)=>{const n=Math.pow(2,z);return {x:(ll.lng+180)/360*n*size,y:(1-Math.asinh(Math.tan(ll.lat*Math.PI/180))/Math.PI)/2*n*size}};
+ const btn=$('topImageExport');
+ const originalLabel=btn.textContent;
+ btn.disabled=true;
+ const tileSize=256, requestedZoom=20;
+ // Keep the complete selected area while limiting mobile-browser memory use.
+ const maxSide=6000, maxPixels=16000000, maxTiles=512;
+ const project=(ll,z)=>{
+  const n=Math.pow(2,z);
+  return {
+   x:(ll.lng+180)/360*n*tileSize,
+   y:(1-Math.asinh(Math.tan(ll.lat*Math.PI/180))/Math.PI)/2*n*tileSize
+  };
+ };
  const clean=v=>Number(v).toFixed(2).replace(/-/g,'m').replace('.','_');
- const finish=()=>{btn.disabled=false;btn.textContent='▧'};
+ const finish=()=>{btn.disabled=false;btn.textContent=originalLabel};
+ const loadOneTile=({x,y,z,ctx,left,top})=>new Promise(resolve=>{
+  let attempts=0,settled=false,timer=null;
+  const img=new Image();
+  img.crossOrigin='anonymous';
+  const done=ok=>{
+   if(settled)return;
+   settled=true;
+   if(timer)clearTimeout(timer);
+   img.onload=null;img.onerror=null;
+   resolve(ok);
+  };
+  const retry=()=>{
+   if(settled)return;
+   if(timer)clearTimeout(timer);
+   if(attempts<2){
+    attempts++;
+    timer=setTimeout(()=>{img.src='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x+'?retry='+attempts},250*attempts);
+   }else done(false);
+  };
+  img.onload=()=>{
+   try{
+    ctx.drawImage(img,x*tileSize-left,y*tileSize-top);
+    done(true);
+   }catch(err){done(false)}
+  };
+  img.onerror=retry;
+  timer=setTimeout(retry,12000);
+  img.src='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x;
+ });
  (async()=>{
   let result=null,lastError='';
   for(let zoom=requestedZoom;zoom>=10;zoom--){
+   btn.textContent=zoom+'…';
    const nw=project(bounds.getNorthWest(),zoom),se=project(bounds.getSouthEast(),zoom);
    const left=Math.floor(nw.x),top=Math.floor(nw.y),right=Math.ceil(se.x),bottom=Math.ceil(se.y);
    const width=right-left,height=bottom-top;
-   const x0=Math.floor(left/size),x1=Math.floor((right-1)/size),y0=Math.floor(top/size),y1=Math.floor((bottom-1)/size);
+   if(width<1||height<1)throw Error('المساحة المحددة غير صالحة');
+   const x0=Math.floor(left/tileSize),x1=Math.floor((right-1)/tileSize);
+   const y0=Math.floor(top/tileSize),y1=Math.floor((bottom-1)/tileSize);
    const count=(x1-x0+1)*(y1-y0+1);
-   if(width<1||height<1||width>maxSide||height>maxSide||count>maxTiles)continue;
-   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-   const ctx=canvas.getContext('2d');if(!ctx)throw Error('تعذر إنشاء مساحة الصورة');
-   let done=0,failed=0;
-   const jobs=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push({x,y});
-   const loadTile=({x,y})=>new Promise(resolve=>{
-    const img=new Image();img.crossOrigin='anonymous';
-    img.onload=()=>{ctx.drawImage(img,x*size-left,y*size-top);done++;resolve()};
-    img.onerror=()=>{failed++;resolve()};
-    img.src='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+zoom+'/'+y+'/'+x;
-   });
-   for(let i=0;i<jobs.length;i+=6)await Promise.all(jobs.slice(i,i+6).map(loadTile));
-   if(done===jobs.length&&failed===0){result={canvas,zoom};break}
-   lastError='تعذر تحميل كل مربعات الصور عند مستوى '+zoom;
+   if(width>maxSide||height>maxSide||width*height>maxPixels||count>maxTiles)continue;
+   const canvas=document.createElement('canvas');
+   canvas.width=width;canvas.height=height;
+   const ctx=canvas.getContext('2d');
+   if(!ctx)throw Error('تعذر إنشاء مساحة الصورة على هذا الجهاز');
+   const jobs=[];
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push({x,y,z:zoom,ctx,left,top});
+   let loaded=0;
+   for(let i=0;i<jobs.length;i+=4){
+    const batch=await Promise.all(jobs.slice(i,i+4).map(loadOneTile));
+    loaded+=batch.filter(Boolean).length;
+   }
+   if(loaded===jobs.length){result={canvas,zoom,width,height};break}
+   lastError='تعذر تحميل بعض أجزاء الصور الجوية عند مستوى '+zoom;
   }
-  if(!result)throw Error(lastError||'المنطقة كبيرة جداً حتى بعد تخفيض دقة الإخراج. حدد منطقة أصغر.');
+  if(!result)throw Error(lastError||'المساحة كبيرة جداً. صغّر المستطيل قليلاً ثم أعد المحاولة.');
   const sw=bounds.getSouthWest(),ne=bounds.getNorthEast();
   const bl=fromWgs(sw.lng,sw.lat),tr=fromWgs(ne.lng,ne.lat);
   const filename='GeoTop_'+currentCrs().replace(':','-')+'_BL_'+clean(bl[0])+'_'+clean(bl[1])+'_TR_'+clean(tr[0])+'_'+clean(tr[1])+'.jpg';
-  result.canvas.toBlob(blob=>{finish();if(blob)dl(filename,blob,'image/jpeg');else alert('تعذر إنشاء ملف JPG')},'image/jpeg',0.96);
+  result.canvas.toBlob(blob=>{
+   finish();
+   if(!blob){alert('تعذر إنشاء ملف JPG. حاول تحديد مساحة أصغر.');return}
+   dl(filename,blob,'image/jpeg');
+   setTimeout(()=>alert('تم تجهيز الصورة الجوية كاملة.\\nالأبعاد: '+result.width+' × '+result.height+' بكسل\\nمستوى التكبير المستخدم: '+result.zoom),250);
+  },'image/jpeg',0.96);
  })().catch(err=>{finish();alert('تعذر استخراج الصورة: '+err.message)});
 }
 function dl(name,data,type){const blob=data instanceof Blob?data:new Blob([data],{type});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
