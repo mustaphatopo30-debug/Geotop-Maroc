@@ -40,7 +40,54 @@ function currentCrs(){return $('crs').value}
 function toWgs(x,y){if(currentCrs()==='EPSG:4326')return [x,y];return proj4(currentCrs(),'EPSG:4326',[x,y])}
 function fromWgs(lon,lat){if(currentCrs()==='EPSG:4326')return [lon,lat];return proj4('EPSG:4326',currentCrs(),[lon,lat])}
 function stats(){let a=0,p=0;drawn.eachLayer(l=>{if(l instanceof L.Polygon){const g=l.toGeoJSON();a+=turf.area(g);p+=turf.length(turf.polygonToLine(g),{units:'meters'})}});$('area').textContent=(a/10000).toFixed(4);$('perim').textContent=p.toFixed(2)}
-map.on(L.Draw.Event.CREATED,e=>{drawn.addLayer(e.layer);stats()});map.on(L.Draw.Event.EDITED,stats);map.on(L.Draw.Event.DELETED,stats);
+
+let imageExportSelecting=false;
+map.on(L.Draw.Event.CREATED,e=>{
+ if(imageExportSelecting&&e.layer instanceof L.Rectangle){
+  imageExportSelecting=false;
+  const bounds=e.layer.getBounds();map.removeLayer(e.layer);
+  exportSelectedAerial(bounds);
+  return;
+ }
+ drawn.addLayer(e.layer);stats()
+});
+map.on(L.Draw.Event.EDITED,stats);map.on(L.Draw.Event.DELETED,stats);
+function exportSelectedAerial(bounds){
+ const btn=$('topImageExport');btn.disabled=true;btn.textContent='…';
+ const zoom=Math.min(19,Math.max(12,map.getZoom()+2));
+ const n=Math.pow(2,zoom),size=256;
+ const px=ll=>({x:(ll.lng+180)/360*n*size,y:(1-Math.asinh(Math.tan(ll.lat*Math.PI/180))/Math.PI)/2*n*size});
+ const nw=px(bounds.getNorthWest()),se=px(bounds.getSouthEast());
+ const left=Math.floor(nw.x),top=Math.floor(nw.y),right=Math.ceil(se.x),bottom=Math.ceil(se.y);
+ const width=right-left,height=bottom-top;
+ const x0=Math.floor(left/size),x1=Math.floor((right-1)/size),y0=Math.floor(top/size),y1=Math.floor((bottom-1)/size);
+ const count=(x1-x0+1)*(y1-y0+1);
+ if(width<1||height<1||width>12000||height>12000||count>500){
+  btn.disabled=false;btn.textContent='▧';
+  return alert('المنطقة كبيرة جداً لاستخراجها بهذه الدقة. حدد مساحة أصغر.');
+ }
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');let done=0,failed=0;
+ const jobs=[];
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push({x,y});
+ const loadTile=({x,y})=>new Promise(resolve=>{
+  const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{ctx.drawImage(img,x*size-left,y*size-top);done++;resolve()};
+  img.onerror=()=>{failed++;resolve()};
+  img.src='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+zoom+'/'+y+'/'+x;
+ });
+ (async()=>{
+  for(let i=0;i<jobs.length;i+=8)await Promise.all(jobs.slice(i,i+8).map(loadTile));
+  btn.disabled=false;btn.textContent='▧';
+  if(failed||!done)return alert('تعذر تحميل صور بعض المربعات الجوية. حاول مجدداً أو حدد منطقة أصغر.');
+  const sw=bounds.getSouthWest(),ne=bounds.getNorthEast();
+  const bl=fromWgs(sw.lng,sw.lat),tr=fromWgs(ne.lng,ne.lat);
+  const clean=v=>Number(v).toFixed(2).replace(/-/g,'m').replace('.','_');
+  const filename='GeoTop_'+currentCrs().replace(':','-')+'_BL_'+clean(bl[0])+'_'+clean(bl[1])+'_TR_'+clean(tr[0])+'_'+clean(tr[1])+'.jpg';
+  canvas.toBlob(blob=>{if(blob)dl(filename,blob,'image/jpeg');else alert('تعذر إنشاء ملف JPG')},'image/jpeg',0.96);
+ })().catch(err=>{btn.disabled=false;btn.textContent='▧';alert('حدث خطأ أثناء استخراج الصورة: '+err.message)});
+}
+
 function dl(name,data,type){const blob=data instanceof Blob?data:new Blob([data],{type});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 function gj(){return drawn.toGeoJSON()}
 function saved(){localStorage.setItem('geotop-project-v2',JSON.stringify(gj()))}
@@ -124,18 +171,14 @@ $('pdfPlace').onclick=()=>{
 $('pdfDownload').onclick=()=>{if(!pdfCanvas)return;pdfCanvas.toBlob(b=>dl(activePdfName+'-transparent.png',b,'image/png'))};
 
 $('topImageExport').onclick=()=>{
- if(typeof leafletImage!=='function')return alert('مكتبة استخراج الصور لم تُحمّل. تحقق من اتصال الإنترنت ثم أعد تحميل الصفحة.');
- const b=map.getBounds(),sw=b.getSouthWest(),ne=b.getNorthEast();
- const bl=fromWgs(sw.lng,sw.lat),tr=fromWgs(ne.lng,ne.lat);
- const clean=n=>Number(n).toFixed(2).replace(/-/g,'m').replace('.','_');
- const filename='GeoTop_'+currentCrs().replace(':','-')+'_BL_'+clean(bl[0])+'_'+clean(bl[1])+'_TR_'+clean(tr[0])+'_'+clean(tr[1])+'.jpg';
- const btn=$('topImageExport');btn.disabled=true;btn.textContent='…';
- leafletImage(map,(err,canvas)=>{
-  btn.disabled=false;btn.textContent='▧';
-  if(err||!canvas)return alert('تعذر استخراج الصورة. قد تكون بعض طبقات الخريطة تمنع التصدير بسبب إعدادات CORS.');
-  try{canvas.toBlob(blob=>{if(!blob)return alert('تعذر إنشاء ملف JPG');dl(filename,blob,'image/jpeg')},'image/jpeg',0.95)}
-  catch(e){alert('تعذر حفظ الصورة: '+e.message)}
- });
+ if(imageExportSelecting)return;
+ imageExportSelecting=true;
+ $('topImageExport').textContent='▣';
+ const handler=new L.Draw.Rectangle(map,{shapeOptions:{color:'#ff8a00',weight:2,fillOpacity:0.12}});
+ handler.enable();
+ $('mapCoordinates').textContent='ارسم مستطيلاً حول المنطقة المطلوب استخراج صورتها الجوية';
+ const cancel=()=>{if(imageExportSelecting){imageExportSelecting=false;handler.disable();$('topImageExport').textContent='▧'}};
+ map.once('draw:drawstop',()=>{if(imageExportSelecting)cancel()});
 };
 
 function dxfOut(){
