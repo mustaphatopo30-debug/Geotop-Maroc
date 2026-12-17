@@ -1,5 +1,17 @@
 /* GeoTop Maroc v2 */
 const $=id=>document.getElementById(id);
+/* Entry button is deliberately wired before any projection, storage, or map setup. */
+const startButton=$('startWithCrs');
+if(startButton) startButton.addEventListener('click',()=>{
+ const startup=$('startupCrs'),crsSelect=$('crs'),gate=$('crsGate');
+ if(!startup||!crsSelect||!gate){alert('تعذر فتح واجهة العمل: عناصر الصفحة غير مكتملة.');return}
+ const selected=startup.value;
+ if(!Array.from(crsSelect.options).some(o=>o.value===selected)){alert('اختر نظام إحداثيات صحيحاً');return}
+ crsSelect.value=selected;
+ try{localStorage.setItem('geotop-crs',selected)}catch(e){console.warn('Local storage unavailable',e)}
+ gate.classList.add('hidden');
+ if(window.geoTopMap)setTimeout(()=>window.geoTopMap.invalidateSize(),100);
+});
 const CRS={
  "EPSG:26191":"+proj=lcc +lat_1=33.3 +lat_0=33.3 +lon_0=-5.4 +k_0=0.999625769 +x_0=500000 +y_0=300000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs",
  "EPSG:26192":"+proj=lcc +lat_1=29.7 +lat_0=29.7 +lon_0=-5.4 +k_0=0.999615596 +x_0=500000 +y_0=300000 +ellps=clrk80ign +towgs84=31,146,47,0,0,0,0 +units=m +no_defs +type=crs",
@@ -9,16 +21,7 @@ const CRS={
 Object.entries(CRS).forEach(([k,v])=>proj4.defs(k,v));
 const savedCrs=localStorage.getItem('geotop-crs');if(savedCrs&&($('crs').querySelector('option[value="'+savedCrs+'"]'))) $('crs').value=savedCrs;
 $('startupCrs').value=$('crs').value;
-// Bind the start action before initializing the map or optional libraries.
-// This keeps the entry button usable even if a map tile/library fails to load.
-$('startWithCrs').addEventListener('click',()=>{
- const selected=$('startupCrs').value;
- if(!$('crs').querySelector('option[value="'+selected+'"]')){alert('اختر نظام إحداثيات صحيحاً');return}
- $('crs').value=selected;
- try{localStorage.setItem('geotop-crs',selected)}catch(e){console.warn('Local storage unavailable',e)}
- $('crsGate').classList.add('hidden');
- if(window.geoTopMap){setTimeout(()=>window.geoTopMap.invalidateSize(),80)}
-});
+
 const map=window.geoTopMap=L.map('map').setView([30.4,-9.6],7);L.control.scale({metric:true,imperial:false,position:'bottomleft'}).addTo(map);
 $('crs').onchange=()=>{localStorage.setItem('geotop-crs',$('crs').value);$('startupCrs').value=$('crs').value};
 map.on('click',e=>{const [x,y]=fromWgs(e.latlng.lng,e.latlng.lat);$('mapCoordinates').textContent=currentCrs()==='EPSG:4326'?'Lat '+e.latlng.lat.toFixed(7)+' / Lon '+e.latlng.lng.toFixed(7):'X '+x.toFixed(3)+' / Y '+y.toFixed(3)+' · '+currentCrs()});
