@@ -68,6 +68,15 @@ body{overflow:hidden;background:#dce4e8}
  .topox-bottom button{width:54px;height:54px}
 }
 
+
+/* No global tools drawer: each map control acts independently */
+.side-panel{display:none!important}
+#goto-card{display:none;position:absolute;z-index:1600;top:62px;left:62px;right:auto;bottom:auto;width:min(330px,calc(100vw - 80px));max-height:calc(100dvh - 150px);overflow:auto;background:#fff;border:1px solid #aeb8c0;box-shadow:0 3px 14px #0005;padding:10px}
+#goto-card.tool-popup-open{display:block}
+#goto-card .card-body{display:block}
+#goto-card h2{font-size:16px}
+@media(min-width:761px){#goto-card{left:62px;right:auto;top:62px;width:330px}}
+
 </style></head><body>
 <div class="crs-gate" id="crsGate"><div class="crs-dialog"><h2>GeoTop Maroc</h2><p>اختر نظام الإحداثيات الذي ستعمل به. سيتم اعتماد اختيارك في البحث والاستيراد والتصدير إلى أن تغيّره.</p><label for="startupCrs">Système de coordonnées / الإسقاط</label><select id="startupCrs"><option value="EPSG:26192">Lambert Zone II — Sud Maroc</option><option value="EPSG:26191">Lambert Zone I — Nord Maroc</option><option value="EPSG:26194">Lambert Zone III — Sahara Nord</option><option value="EPSG:26195">Lambert Zone IV — Sahara Sud</option><option value="EPSG:4326">WGS 84 — Latitude / Longitude</option></select><button id="startWithCrs" type="button" onclick="try{var s=document.getElementById('startupCrs'),c=document.getElementById('crs'),g=document.getElementById('crsGate');if(!s||!c||!g){alert('تعذر فتح واجهة العمل');return}if(!Array.from(c.options).some(function(o){return o.value===s.value})){alert('اختر نظام إحداثيات صحيحاً');return}c.value=s.value;try{localStorage.setItem('geotop-crs',s.value)}catch(e){}g.classList.add('hidden');c.dispatchEvent(new Event('change'));if(window.geoTopMap)setTimeout(function(){window.geoTopMap.invalidateSize()},150)}catch(e){alert('تعذر بدء العمل: '+e.message)}">بدء العمل</button><small>يمكن تغيير النظام لاحقاً من الشريط العلوي.</small></div></div>\n<header class="app-header"><div class="brand"><div class="brand-mark">G</div><div><h1>GeoTop Maroc</h1><small>Cartographie & Topographie</small></div></div><div class="header-tools"><span class="header-tag">Système de coordonnées</span><select id="crs"><option value="EPSG:26192">Lambert Zone II — Sud Maroc</option><option value="EPSG:26191">Lambert Zone I — Nord Maroc</option><option value="EPSG:26194">Lambert Zone III — Sahara Nord</option><option value="EPSG:26195">Lambert Zone IV — Sahara Sud</option><option value="EPSG:4326">WGS 84 — Latitude / Longitude</option></select></div></header>
 <nav class="main-toolbar">
@@ -109,23 +118,24 @@ body{overflow:hidden;background:#dce4e8}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script><script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script><script src="https://unpkg.com/proj4@2.11.0/dist/proj4.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script><script src="app.js"></script><script>
 (function(){
  const $=id=>document.getElementById(id);
- const panel=document.querySelector('.side-panel');
- const openPanel=()=>panel&&panel.classList.add('panel-open');
- const closePanel=()=>panel&&panel.classList.remove('panel-open');
+ const gotoCard=$('goto-card');
+ const closeGoto=()=>gotoCard&&gotoCard.classList.remove('tool-popup-open');
+ const toggleGoto=()=>gotoCard&&gotoCard.classList.toggle('tool-popup-open');
  $('topCrs').addEventListener('change',e=>{$('crs').value=e.target.value;$('crs').dispatchEvent(new Event('change'))});
  $('crs').addEventListener('change',e=>{$('topCrs').value=e.target.value});
- $('topGoto').onclick=()=>{openPanel();$('goto-card').scrollIntoView({behavior:'smooth'})};
- $('topFiles').onclick=()=>{openPanel();$('import-card').scrollIntoView({behavior:'smooth'});$('file').click()};
- $('topLayers').onclick=()=>{openPanel();$('raster-card').scrollIntoView({behavior:'smooth'})};
+ $('topGoto').onclick=toggleGoto;
+ $('topFiles').onclick=()=>$('file').click();
+ $('topLayers').onclick=()=>{$('basemap').value=$('basemap').value==='sat'?'osm':'sat';$('basemap').dispatchEvent(new Event('change'))};
  $('topGps').onclick=()=>$('gps').click();
  $('topErase').onclick=()=>$('clear').click();
- $('topMove').onclick=()=>{closePanel();if(window.geoTopMap)window.geoTopMap.dragging.enable()};
- $('topPoint').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.marker)h._modes.marker.handler.enable()};
- $('topLine').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polyline)h._modes.polyline.handler.enable()};
- $('topPolygon').onclick=()=>{const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polygon)h._modes.polygon.handler.enable()};
- $('topSearch').onclick=()=>{openPanel();$('goto-card').scrollIntoView({behavior:'smooth'});$('coordX').focus()};
- $('topZoomIn').onclick=()=>window.geoTopMap&&window.geoTopMap.zoomIn();$('topZoomOut').onclick=()=>window.geoTopMap&&window.geoTopMap.zoomOut();
- $('map').addEventListener('click',()=>{});
+ $('topMove').onclick=()=>{closeGoto();if(window.geoTopMap)window.geoTopMap.dragging.enable()};
+ $('topPoint').onclick=()=>{closeGoto();const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.marker)h._modes.marker.handler.enable()};
+ $('topLine').onclick=()=>{closeGoto();const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polyline)h._modes.polyline.handler.enable()};
+ $('topPolygon').onclick=()=>{closeGoto();const h=window.geoTopMap&&window.geoTopMap._toolbars&&window.geoTopMap._toolbars.draw;if(h&&h._modes.polygon)h._modes.polygon.handler.enable()};
+ $('topSearch').onclick=toggleGoto;
+ $('topZoomIn').onclick=()=>window.geoTopMap&&window.geoTopMap.zoomIn();
+ $('topZoomOut').onclick=()=>window.geoTopMap&&window.geoTopMap.zoomOut();
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeGoto()});
  $('topCrs').value=$('crs').value;
 })();
 </script></body></html>
